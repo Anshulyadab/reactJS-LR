@@ -41,7 +41,7 @@ export async function DELETE(
       data: {
         userId: authReq.user!.id,
         action: 'ADMIN_DELETE_USER',
-        details: `Admin ${authReq.user!.username} deleted user ${targetUser.username} (${targetUser.role})`,
+        metadata: `Admin ${authReq.user!.username} deleted user ${targetUser.username} (${targetUser.role})`,
         ipAddress: req.headers.get('x-forwarded-for') || 
                   req.headers.get('x-real-ip') || 
                   'unknown',

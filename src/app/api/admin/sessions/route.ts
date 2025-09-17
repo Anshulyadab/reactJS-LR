@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
       data: {
         userId: authReq.user!.id,
         action: 'ADMIN_LIST_SESSIONS',
-        details: `Admin ${authReq.user!.username} listed sessions (page ${page}, filters: ${JSON.stringify({ userId, active })})`,
+        metadata: `Admin ${authReq.user!.username} listed sessions (page ${page}, filters: ${JSON.stringify({ userId, active })})`,
         ipAddress: req.headers.get('x-forwarded-for') || 
                   req.headers.get('x-real-ip') || 
                   'unknown',
@@ -131,7 +131,7 @@ export async function DELETE(req: NextRequest) {
       data: {
         userId: authReq.user!.id,
         action: 'ADMIN_REVOKE_USER_SESSIONS',
-        details: `Admin ${authReq.user!.username} revoked ${result.count} sessions for user ${targetUser.username}`,
+        metadata: `Admin ${authReq.user!.username} revoked ${result.count} sessions for user ${targetUser.username}`,
         ipAddress: req.headers.get('x-forwarded-for') || 
                   req.headers.get('x-real-ip') || 
                   'unknown',

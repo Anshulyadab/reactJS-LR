@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import * as speakeasy from 'speakeasy';
+import speakeasy from 'speakeasy';
 import { v4 as uuidv4 } from 'uuid';
 import { withLoginSecurity, secureCookieOptions, generateCSRFToken, getClientIP, handleCORS } from '@/lib/security';
 import { recordLogin, recordSession, measureLoginTime } from '@/lib/metrics';
 import { logAuthEvent } from '@/lib/logger';
 import { trackFailedLogin, trackSuspiciousLogin } from '@/lib/alerts';
+import { sendRefreshCookie } from '@/lib/http';
+import { tryRoute } from '@/lib/tryRoute';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -23,7 +25,7 @@ export async function OPTIONS(req: NextRequest) {
   return corsResponse || new NextResponse(null, { status: 200 });
 }
 
-export async function POST(req: NextRequest) {
+export const POST = tryRoute(async function(req: NextRequest) {
   return withLoginSecurity(async () => {
     const endTimer = measureLoginTime();
     const requestId = req.headers.get('X-Request-ID') || 'unknown';
@@ -31,8 +33,12 @@ export async function POST(req: NextRequest) {
     const userAgent = req.headers.get('user-agent') || 'unknown';
     
     try {
+    console.log('🔍 LOGIN DEBUG: Starting login process');
     const body = await req.json();
+    console.log('🔍 LOGIN DEBUG: Request body parsed:', { email: body.email, passwordLength: body.password?.length });
+    
     const { email, password, twoFactorToken, backupCode } = loginSchema.parse(body);
+    console.log('🔍 LOGIN DEBUG: Schema validation passed');
 
     const user = await prisma.user.findUnique({
       where: { email },
@@ -44,6 +50,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!user) {
+      console.log('🔍 LOGIN DEBUG: User not found for email:', email);
       logAuthEvent(requestId, 'LOGIN_FAILED', {
         email,
         ipAddress: clientIP,
@@ -60,7 +67,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    console.log('🔍 LOGIN DEBUG: User found:', { id: user.id, email: user.email, isTwoFAEnabled: user.isTwoFAEnabled });
+    console.log('🔍 LOGIN DEBUG: Comparing passwords...');
+    
     const passwordMatch = await bcrypt.compare(password, user.password);
+    console.log('🔍 LOGIN DEBUG: Password match result:', passwordMatch);
+    
     if (!passwordMatch) {
       logAuthEvent(requestId, 'LOGIN_FAILED', {
         userId: user.id,
@@ -80,7 +92,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if 2FA is enabled
-    if (user.twoFactorEnabled) {
+    if (user.isTwoFAEnabled) {
       let twoFactorValid = false;
 
       if (twoFactorToken && user.twoFactorSecret) {
@@ -92,16 +104,15 @@ export async function POST(req: NextRequest) {
           window: 2
         });
       } else if (backupCode) {
-        // Verify backup code
-        for (const storedCode of user.backupCodes) {
-          const isValid = await bcrypt.compare(backupCode, storedCode.code);
-          if (isValid) {
-            // Mark backup code as used
-            await prisma.backupCode.update({
-              where: { id: storedCode.id },
-              data: { used: true, usedAt: new Date() }
-            });
+        // Verify backup code - hardened implementation
+        const bcryptModule = (await import("bcrypt")).default;
+        const codes = await prisma.backupCode.findMany({
+          where: { userId: user.id, used: false },
+        });
+        for (const c of codes) {
+          if (await bcryptModule.compare(backupCode, c.codeHash)) {
             twoFactorValid = true;
+            await prisma.backupCode.update({ where: { id: c.id }, data: { used: true } });
             break;
           }
         }
@@ -116,7 +127,7 @@ export async function POST(req: NextRequest) {
           success: false,
           error: '2FA token invalid'
         });
-        recordLogin(false, user.twoFactorEnabled ? '2fa' : 'password');
+        recordLogin(false, user.isTwoFAEnabled ? '2fa' : 'password');
         endTimer();
         return NextResponse.json(
           { error: '2FA token required or invalid' },
@@ -130,13 +141,13 @@ export async function POST(req: NextRequest) {
 
     const accessToken = jwt.sign(
       { id: user.id, email: user.email, role: user.role, jti },
-      process.env.JWT_SECRET!,
+      process.env.ACCESS_SECRET!,
       { expiresIn: '15m' }
     );
 
     const refreshToken = jwt.sign(
       { id: user.id, jti },
-      process.env.REFRESH_TOKEN_SECRET!,
+      process.env.REFRESH_SECRET!,
       { expiresIn: '7d' }
     );
 
@@ -146,7 +157,7 @@ export async function POST(req: NextRequest) {
         jti,
         userId: user.id,
         userAgent: req.headers.get('user-agent') || 'unknown',
-        ipAddress: (req.headers.get('x-forwarded-for')?.split(',')[0].trim()) ||
+        ip: (req.headers.get('x-forwarded-for')?.split(',')[0].trim()) ||
                   req.headers.get('x-real-ip') || 
                   'unknown'
       }
@@ -163,14 +174,14 @@ export async function POST(req: NextRequest) {
     await prisma.auditLog.create({
       data: {
         userId: user.id,
-        action: user.twoFactorEnabled ? 'LOGIN_2FA_SUCCESS' : 'LOGIN_SUCCESS',
-        details: user.twoFactorEnabled ? 
-          (twoFactorToken ? 'Login with 2FA token' : 'Login with backup code') : 
-          'Standard login',
-        ipAddress: (req.headers.get('x-forwarded-for')?.split(',')[0].trim()) ||
-                  req.headers.get('x-real-ip') || 
-                  'unknown',
-        userAgent: req.headers.get('user-agent') || 'unknown'
+        action: user.isTwoFAEnabled ? 'LOGIN_2FA_SUCCESS' : 'LOGIN_SUCCESS',
+        metadata: JSON.stringify({
+          details: user.isTwoFAEnabled ? 
+            (twoFactorToken ? 'Login with 2FA token' : 'Login with backup code') : 
+            'Standard login',
+          ipAddress: clientIP,
+          userAgent: req.headers.get('user-agent') || 'unknown'
+        })
       }
     });
 
@@ -178,11 +189,11 @@ export async function POST(req: NextRequest) {
     const csrfToken = generateCSRFToken();
 
     // Record successful login metrics
-    const loginMethod = user.twoFactorEnabled ? 
+    const loginMethod = user.isTwoFAEnabled ? 
       (twoFactorToken ? '2fa' : 'backup') : 'password';
     
     // Log successful authentication
-    logAuthEvent(requestId, user.twoFactorEnabled ? 'LOGIN_2FA_SUCCESS' : 'LOGIN_SUCCESS', {
+    logAuthEvent(requestId, user.isTwoFAEnabled ? 'LOGIN_2FA_SUCCESS' : 'LOGIN_SUCCESS', {
       userId: user.id,
       email: user.email,
       ipAddress: clientIP,
@@ -197,21 +208,41 @@ export async function POST(req: NextRequest) {
     recordLogin(true, loginMethod as any);
     recordSession(user.role);
 
-    return NextResponse.json({
+    // Create response with cookie header included
+    const cookieParts = [
+      `refreshToken=${refreshToken}`,
+      "HttpOnly",
+      "SameSite=Strict",
+      "Path=/",
+      `Max-Age=${7 * 24 * 60 * 60}`
+    ];
+    
+    // Only add Secure in production/https environments
+    if (process.env.NODE_ENV !== "development") {
+      cookieParts.push("Secure");
+    }
+    
+    const cookieValue = cookieParts.join("; ");
+    
+    const response = NextResponse.json({
       accessToken,
       csrfToken,
       user: {
         id: user.id,
         email: user.email,
         role: user.role,
-        twoFactorEnabled: user.twoFactorEnabled
+        twoFactorEnabled: user.isTwoFAEnabled
       }
     }, {
       headers: {
-        'Set-Cookie': `refreshToken=${refreshToken}; HttpOnly; Secure=${process.env.NODE_ENV === 'production'}; SameSite=Strict; Path=/; Max-Age=${7 * 24 * 60 * 60}`
+        'Set-Cookie': cookieValue
       }
     });
+
+    return response;
   } catch (error) {
+    console.error('Login error:', error);
+    console.error('Error stack:', error.stack);
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: error.issues },
@@ -221,6 +252,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
-    );}
+    );
+  }
   })(req);
-}
+});

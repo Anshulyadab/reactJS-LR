@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       data: {
         userId,
         action: 'BACKUP_CODES_GENERATED',
-        details: 'Generated 10 backup codes',
+        metadata: 'Generated 10 backup codes',
         ipAddress: request.headers.get('x-forwarded-for') || 
                   request.headers.get('x-real-ip') || 
                   'unknown',
@@ -107,7 +107,7 @@ export async function DELETE(request: NextRequest) {
       data: {
         userId,
         action: 'BACKUP_CODES_REVOKED',
-        details: 'All backup codes revoked',
+        metadata: 'All backup codes revoked',
         ipAddress: request.headers.get('x-forwarded-for') || 
                   request.headers.get('x-real-ip') || 
                   'unknown',

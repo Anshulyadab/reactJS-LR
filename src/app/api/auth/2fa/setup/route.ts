@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       data: {
         userId,
         action: '2FA_SETUP_INITIATED',
-        details: 'User initiated 2FA setup',
+        metadata: 'User initiated 2FA setup',
         ipAddress: request.headers.get('x-forwarded-for') || 
                   request.headers.get('x-real-ip') || 
                   'unknown',

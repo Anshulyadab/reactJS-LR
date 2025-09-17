@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
         data: {
           userId,
           action: '2FA_VERIFY_FAILED',
-          details: 'Invalid OTP token provided',
+          metadata: 'Invalid OTP token provided',
           ipAddress: request.headers.get('x-forwarded-for') || 
                     request.headers.get('x-real-ip') || 
                     'unknown',
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       data: {
         userId,
         action: '2FA_ENABLED',
-        details: '2FA successfully enabled for user',
+        metadata: '2FA successfully enabled for user',
         ipAddress: request.headers.get('x-forwarded-for') || 
                   request.headers.get('x-real-ip') || 
                   'unknown',

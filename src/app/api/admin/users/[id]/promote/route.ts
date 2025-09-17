@@ -61,7 +61,7 @@ export async function PUT(
       data: {
         userId: authReq.user!.id,
         action: 'ADMIN_PROMOTE_USER',
-        details: `Admin ${authReq.user!.username} changed role of ${targetUser.username} from ${targetUser.role} to ${role}`,
+        metadata: `Admin ${authReq.user!.username} changed role of ${targetUser.username} from ${targetUser.role} to ${role}`,
         ipAddress: req.headers.get('x-forwarded-for') || 
                   req.headers.get('x-real-ip') || 
                   'unknown',

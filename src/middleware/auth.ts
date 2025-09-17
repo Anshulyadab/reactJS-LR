@@ -1,9 +1,6 @@
 import { NextRequest } from 'next/server';
 import jwt from 'jsonwebtoken';
-import '@types/jsonwebtoken';
-import { PrismaClient } from '../../node_modules/.prisma/client-test';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
 
 export interface AuthRequest extends NextRequest {
   user?: {

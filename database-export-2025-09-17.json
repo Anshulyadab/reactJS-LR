@@ -1,0 +1,32 @@
+{
+  "exportDate": "2025-09-17T03:12:28.953Z",
+  "tables": {
+    "users": [
+      {
+        "id": 1,
+        "username": "testuser",
+        "password": "hashedpassword123",
+        "role": "USER",
+        "twoFASecret": null,
+        "isTwoFAEnabled": false,
+        "createdAt": "2025-09-17T03:10:48.750Z",
+        "updatedAt": "2025-09-17T03:10:48.750Z"
+      }
+    ],
+    "sessions": [],
+    "refreshTokens": [],
+    "profiles": [],
+    "backupCodes": [],
+    "passwordHistory": [],
+    "auditLogs": []
+  },
+  "summary": {
+    "totalUsers": 1,
+    "totalSessions": 0,
+    "totalRefreshTokens": 0,
+    "totalProfiles": 0,
+    "totalBackupCodes": 0,
+    "totalPasswordHistory": 0,
+    "totalAuditLogs": 0
+  }
+}

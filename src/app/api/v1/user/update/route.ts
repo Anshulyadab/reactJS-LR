@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authenticate, AuthRequest } from '@/middleware/auth';
 import { z } from 'zod';
+import { tryRoute } from '@/lib/tryRoute';
 
 const updateProfileSchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -10,7 +11,7 @@ const updateProfileSchema = z.object({
   bio: z.string().max(500).optional(),
 });
 
-export async function PUT(req: NextRequest) {
+export const PUT = tryRoute(async function(req: NextRequest) {
   const authReq = req as AuthRequest;
   const authError = await authenticate(authReq);
   if (authError) return authError;
@@ -54,7 +55,7 @@ export async function PUT(req: NextRequest) {
       data: {
         userId: authReq.user!.id,
         action: 'PROFILE_UPDATE',
-        details: JSON.stringify({
+        metadata: JSON.stringify({
           targetUserId,
           changes: validation.data
         })
@@ -78,4 +79,4 @@ export async function PUT(req: NextRequest) {
       headers: { 'Content-Type': 'application/json' }
     });
   }
-}
+});

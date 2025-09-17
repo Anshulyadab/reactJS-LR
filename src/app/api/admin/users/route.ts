@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       data: {
         userId: authReq.user!.id,
         action: 'ADMIN_LIST_USERS',
-        details: `Admin ${authReq.user!.username} listed all users`,
+        metadata: `Admin ${authReq.user!.username} listed all users`,
         ipAddress: req.headers.get('x-forwarded-for') || 
                   req.headers.get('x-real-ip') || 
                   'unknown',

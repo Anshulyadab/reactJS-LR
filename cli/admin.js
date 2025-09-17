@@ -51,7 +51,7 @@ async function main() {
         data: {
           userId: user.id,
           action: 'CLI_PROMOTE_USER',
-          details: `User ${arg1} promoted to admin via CLI`,
+          metadata: `User ${arg1} promoted to admin via CLI`,
           ipAddress: 'CLI',
           userAgent: 'CLI-Tool'
         }
@@ -96,7 +96,7 @@ async function main() {
         data: {
           userId: user.id,
           action: 'CLI_RESET_PASSWORD',
-          details: `Password reset for user ${arg1} via CLI`,
+          metadata: `Password reset for user ${arg1} via CLI`,
           ipAddress: 'CLI',
           userAgent: 'CLI-Tool'
         }
@@ -135,7 +135,7 @@ async function main() {
         data: {
           userId: user.id,
           action: 'CLI_REVOKE_SESSIONS',
-          details: `${result.count} sessions revoked for user ${arg1} via CLI`,
+          metadata: `${result.count} sessions revoked for user ${arg1} via CLI`,
           ipAddress: 'CLI',
           userAgent: 'CLI-Tool'
         }

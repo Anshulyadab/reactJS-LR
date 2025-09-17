@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
         username,
         email,
         password: hashedPassword,
-        role: 'USER'
+        role: 'user'
       }
     });
 
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       data: {
         userId: user.id,
         action: 'USER_CREATED',
-        details: JSON.stringify({ username, email })
+        metadata: JSON.stringify({ username, email })
       }
     });
 
@@ -69,13 +69,13 @@ export async function POST(req: NextRequest) {
     
     const accessToken = jwt.sign(
       { userId: user.id, username: user.username, role: user.role, jti },
-      process.env.JWT_SECRET!,
+      process.env.ACCESS_SECRET!,
       { expiresIn: '15m' }
     );
 
     const refreshToken = jwt.sign(
       { userId: user.id, jti },
-      process.env.REFRESH_TOKEN_SECRET!,
+      process.env.REFRESH_SECRET!,
       { expiresIn: '7d' }
     );
 
@@ -85,9 +85,9 @@ export async function POST(req: NextRequest) {
         userId: user.id,
         jti,
         userAgent: req.headers.get('user-agent') || undefined,
-        ipAddress: req.headers.get('x-forwarded-for') || 
-                  req.headers.get('x-real-ip') || 
-                  'unknown'
+        ip: req.headers.get('x-forwarded-for') || 
+            req.headers.get('x-real-ip') || 
+            'unknown'
       }
     });
 

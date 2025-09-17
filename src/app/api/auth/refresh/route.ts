@@ -2,15 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { secureCookieOptions, generateCSRFToken } from '@/lib/security';
+import { generateCSRFToken } from '@/lib/security';
+import { sendRefreshCookie } from '@/lib/http';
 import { recordRefresh, measureRefreshTime } from '@/lib/metrics';
+import { tryRoute } from '@/lib/tryRoute';
 
-export async function POST(req: NextRequest) {
+export const POST = tryRoute(async function(req: NextRequest) {
   const endTimer = measureRefreshTime();
   
   try {
     // Get refresh token from cookie instead of Authorization header
-    const refreshToken = req.cookies.get('refreshToken')?.value;
+    // Add fallback for cases where req.cookies isn't populated (tests, custom server)
+    const raw = req.headers.get('cookie') || "";
+    const fallback = raw.split(";").map(s=>s.trim()).find(s=>s.startsWith("refreshToken="));
+    const refreshToken = req.cookies.get('refreshToken')?.value || (fallback ? fallback.split("=")[1] : null);
     
     if (!refreshToken) {
       recordRefresh(false);
@@ -65,7 +70,7 @@ export async function POST(req: NextRequest) {
 
     const newRefreshToken = jwt.sign(
       { id: user.id },
-      process.env.REFRESH_TOKEN_SECRET!,
+      process.env.REFRESH_SECRET!,
       { expiresIn: '7d' }
     );
 
@@ -81,20 +86,18 @@ export async function POST(req: NextRequest) {
     recordRefresh(true);
     endTimer();
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       accessToken,
       csrfToken
-    }, {
-      headers: {
-        'Set-Cookie': `refreshToken=${newRefreshToken}; ${Object.entries(secureCookieOptions)
-          .map(([key, value]) => `${key}=${value}`)
-          .join('; ')}`
-      }
     });
+    
+    sendRefreshCookie(response, newRefreshToken);
+    
+    return response;
   } catch (error) {
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
     );
   }
-}
+});

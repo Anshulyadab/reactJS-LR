@@ -62,7 +62,7 @@ export function validatePasswordComplexity(
 }
 
 export async function checkPasswordHistory(
-  userId: string,
+  userId: number,
   newPassword: string,
   policy: PasswordPolicy = DEFAULT_PASSWORD_POLICY
 ): Promise<boolean> {
@@ -102,7 +102,7 @@ export async function checkPasswordHistory(
 }
 
 export async function addPasswordToHistory(
-  userId: string,
+  userId: number,
   passwordHash: string
 ): Promise<void> {
   try {
@@ -139,7 +139,7 @@ export async function addPasswordToHistory(
 }
 
 export async function validatePasswordChange(
-  userId: string,
+  userId: number,
   newPassword: string,
   policy: PasswordPolicy = DEFAULT_PASSWORD_POLICY
 ): Promise<PasswordValidationResult> {

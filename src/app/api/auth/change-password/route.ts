@@ -58,7 +58,7 @@ export async function PUT(req: NextRequest) {
       data: {
         userId: user.id,
         action: 'PASSWORD_CHANGED',
-        details: JSON.stringify({ 
+        metadata: JSON.stringify({ 
           username: user.username,
           timestamp: new Date().toISOString()
         })

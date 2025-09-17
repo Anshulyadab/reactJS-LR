@@ -71,7 +71,7 @@ export async function DELETE(request: NextRequest) {
       data: {
         userId,
         action: 'ALL_SESSIONS_REVOKED',
-        details: `Revoked ${result.count} sessions`,
+        metadata: `Revoked ${result.count} sessions`,
         ipAddress: request.headers.get('x-forwarded-for') || 
                   request.headers.get('x-real-ip') || 
                   'unknown',

@@ -50,10 +50,7 @@ registerAlertHandler(async (alert: SecurityAlert) => {
       data: {
         action: 'SECURITY_ALERT',
         userId: alert.metadata.userId || null,
-        adminId: alert.metadata.adminUserId || null,
-        ipAddress: alert.metadata.ipAddress || '127.0.0.1',
-        userAgent: alert.metadata.userAgent || 'system',
-        details: JSON.stringify({
+        metadata: JSON.stringify({
           type: alert.type,
           severity: alert.severity.toUpperCase(),
           description: alert.description,
@@ -321,13 +318,13 @@ export const logAdminAction = async (
       data: {
         action: 'ADMIN_ACTION',
         userId: targetUserId || null,
-        performedBy: adminUserId,
-        ipAddress: ipAddress || '127.0.0.1',
-        userAgent: userAgent || 'system',
-        details: JSON.stringify({
+        metadata: JSON.stringify({
           type: actionType,
           adminEmail,
+          adminUserId,
           targetUserId,
+          ipAddress: ipAddress || '127.0.0.1',
+          userAgent: userAgent || 'system',
           timestamp: new Date().toISOString()
         })
       }
@@ -350,12 +347,12 @@ export const logAdminAccess = async (
     await prisma.auditLog.create({
       data: {
         action: 'ADMIN_ACCESS',
-        performedBy: adminUserId,
-        ipAddress: ipAddress || '127.0.0.1',
-        userAgent: userAgent || 'system',
-        details: JSON.stringify({
+        metadata: JSON.stringify({
+          adminUserId,
           endpoint,
           method,
+          ipAddress: ipAddress || '127.0.0.1',
+          userAgent: userAgent || 'system',
           timestamp: new Date().toISOString()
         })
       }
